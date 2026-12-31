@@ -1,0 +1,5 @@
+# torch (CUDA) comes from the shared environment; these are the extras ISENet needs.
+opencv-python-headless
+plyfile
+pillow
+numpy

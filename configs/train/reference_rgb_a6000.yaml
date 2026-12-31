@@ -1,0 +1,80 @@
+# Reference Baseline RGB config (Migration Plan PR3 / Revision 3 Addendum).
+# Every scientific field is IDENTICAL to configs/train/rgb.yaml (same
+# RgbTrainConfig schema, same frozen optimizer/densification/loss values) --
+# only run identity and the split path (reused as the "reference split" per
+# Revision 3 Addendum's explicit allowance) differ. Hardware/performance
+# tuning (tile_size, channel_chunk, host caching) lives in the SEPARATE
+# configs/hardware/a6000_48gb_128gb.yaml + the autotuner's own output
+# artifact, never in this file -- keeps the frozen-vs-tunable boundary clean.
+run_prefix: reference_baseline_gsplat
+model: rgb
+dataset_config: configs/dataset/icshm2026.yaml
+split_path: splits/stage1_primary.json
+output_root: runs
+seed: 17
+iterations: 30000
+image_resolution_scale: 1.0
+crop: null
+sample_images_uniformly: true
+include_train_unlabeled_rgb: true
+
+backend:
+  name: gsplat
+  version: "1.5.3"
+  packed: true
+  rasterize_mode: classic
+  sh_degree_max: 3
+  sh_degree_interval: 1000
+  near_plane: 0.01
+  far_plane: 1000.0
+  radius_clip_px: 0.0
+  eps2d: 0.3
+  mixed_precision: false
+
+loss:
+  l1_weight: 0.8
+  dssim_weight: 0.2
+  ssim_window: 11
+  ssim_sigma: 1.5
+
+optimizer:
+  means_lr_initial: 0.00016
+  means_lr_final: 0.0000016
+  means_lr_max_steps: 30000
+  sh_dc_lr: 0.0025
+  sh_rest_lr: 0.000125
+  opacity_lr: 0.05
+  scale_lr: 0.005
+  quaternion_lr: 0.001
+  adam_eps: 0.000000000000001
+
+densification:
+  strategy: default
+  refine_start: 500
+  refine_stop: 15000
+  refine_every: 100
+  reset_every: 3000
+  prune_opacity: 0.005
+  grow_grad2d: 0.0002
+  grow_scale3d: 0.01
+  grow_scale2d: 0.05
+  prune_scale3d: 0.1
+  prune_scale2d: 0.15
+  absgrad: false
+  revised_opacity: false
+  gradient_source: rgb_pass
+
+checkpoint:
+  steps: [1000, 5000, 10000, 20000, 30000]
+  save_on_interrupt: true
+  include_optimizer: true
+  include_rng_state: true
+monitoring:
+  scalar_every: 100
+  small_eval_every: 1000
+  early_stopping: false
+reproducibility:
+  deterministic_algorithms: true
+  cudnn_benchmark: false
+  record_pip_freeze: true
+  record_hardware: true

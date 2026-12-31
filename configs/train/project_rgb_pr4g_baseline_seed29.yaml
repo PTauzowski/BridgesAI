@@ -1,0 +1,33 @@
+# Project RGB PR4-G -- baseline, seed 29.
+#
+# the Reference Baseline method. build_sampling_bound returns None for this mode, so not one statement of the intervention executes.
+#
+# REPLICATION, NOT DEVELOPMENT. The `sampling_bound` block below is a byte-copy
+# of the PR4-F block; the only difference anywhere in this experiment is
+# `base_train_config`, which points at a seed-29 copy of the frozen training
+# config whose ONLY changed field is `seed`.
+#
+# Seeds 29 and 43 come from the repository's existing policy
+# `seeds: [17, 29, 43]` (docs/STAGE1_IMPLEMENTATION_SPEC.md s20/223/968).
+# Seed 17 is already spent on the frozen Reference Baseline and PR4-F M1.
+# Chosen mechanically; not for expected performance.
+#
+# Consumed by scripts/train_project_rgb_pr4f.py, reused VERBATIM so the method
+# is provably the same code path. Its recorded provenance keys therefore still
+# read `pr4f_*`; see the FROZEN_B_GLOBAL_CONTRACT, `implementation` section.
+
+arm: G_baseline_seed29
+run_prefix: project_rgb_pr4g_baseline_seed29
+base_train_config: configs/train/project_rgb_pr4g_seed29.yaml
+expected_base_train_config_sha256: 93c1d5cab39568159c638de6e1151d761ed3778a36f37ff303aec9700507cfbf
+preregistration: configs/experiments/project_rgb_pr4g_preregistration.yaml
+expected_preregistration_sha256: fac95f6bf3cc8f687500a88bdd246088af761906ef9731ee024255f3d220fce2
+
+sampling_bound:
+  mode: baseline
+  activation_step: 500        # = frozen densification refine_start
+  recompute_every: 100        # = Mip-Splatting m=100; = frozen refine_every / scalar_every
+  activation_ratio: 0.01      # inherited 1.00% activation ratio -> fixes m0
+  strength_ratio: 0.01        # inherited 1.00%-of-RGB-loss rule -> fixes lambda_B
+  distance_floor: 0.01        # = frozen backend.near_plane
+  visibility_source: gsplat_projection

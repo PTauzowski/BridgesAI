@@ -1,0 +1,108 @@
+diff --git a/scene/cameras.py b/scene/cameras.py
+index 7f7b356..8760360 100644
+--- a/scene/cameras.py
++++ b/scene/cameras.py
+@@ -41,6 +41,7 @@ class Camera(nn.Module):
+         self.image_width = self.original_image.shape[2]
+         self.image_height = self.original_image.shape[1]
+ 
++        self.gt_alpha_mask = gt_alpha_mask.to(self.data_device) if gt_alpha_mask is not None else None  # ICSHM
+         if gt_alpha_mask is not None:
+             self.original_image *= gt_alpha_mask.to(self.data_device)
+         else:
+diff --git a/submodules/diff-gaussian-rasterization/cuda_rasterizer/rasterizer_impl.h b/submodules/diff-gaussian-rasterization/cuda_rasterizer/rasterizer_impl.h
+index 527f37f..5070cb3 100644
+--- a/submodules/diff-gaussian-rasterization/cuda_rasterizer/rasterizer_impl.h
++++ b/submodules/diff-gaussian-rasterization/cuda_rasterizer/rasterizer_impl.h
+@@ -10,6 +10,7 @@
+ #pragma once
+ 
+ #include <iostream>
++#include <cstdint>
+ #include <vector>
+ #include "rasterizer.h"
+ #include <cuda_runtime_api.h>
+diff --git a/train.py b/train.py
+index df70b2d..a5fcb0f 100644
+--- a/train.py
++++ b/train.py
+@@ -31,7 +31,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
+     num_classes = dataset.num_classes
+     print("Num classes: ",num_classes)
+     classifier = torch.nn.Conv2d(gaussians.num_objects, num_classes, kernel_size=1)
+-    cls_criterion = torch.nn.CrossEntropyLoss(reduction='none')
++    cls_criterion = torch.nn.CrossEntropyLoss(reduction='none', ignore_index=255)  # ICSHM: 255 = unlabeled frame / invalid pixel
+     cls_optimizer = torch.optim.Adam(classifier.parameters(), lr=5e-4)
+     classifier.cuda()
+     if checkpoint:
+@@ -86,11 +86,15 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
+         # Object Loss
+         gt_obj = viewpoint_cam.objects.cuda().long()
+         logits = classifier(objects)
+-        loss_obj = cls_criterion(logits.unsqueeze(0), gt_obj.unsqueeze(0)).squeeze().mean()
++        loss_obj = cls_criterion(logits.unsqueeze(0), gt_obj.unsqueeze(0)).squeeze()
++        labelled = gt_obj != 255  # ICSHM: average over labelled pixels only (0 on unlabeled frames)
++        loss_obj = loss_obj[labelled].mean() if labelled.any() else loss_obj.sum() * 0.0
+         loss_obj = loss_obj / torch.log(torch.tensor(num_classes))  # normalize to (0,1)
+ 
+         # Loss
+         gt_image = viewpoint_cam.original_image.cuda()
++        if viewpoint_cam.gt_alpha_mask is not None:  # ICSHM: alpha = undistortion validity mask
++            image = image * viewpoint_cam.gt_alpha_mask
+         Ll1 = l1_loss(image, gt_image)
+ 
+         loss_obj_3d = None
+@@ -215,6 +219,7 @@ if __name__ == "__main__":
+     parser.add_argument("--start_checkpoint", type=str, default = None)
+     # Add an argument for the configuration file
+     parser.add_argument("--config_file", type=str, default="config.json", help="Path to the configuration file")
++    parser.add_argument("--seed", type=int, default=0)  # ICSHM
+     parser.add_argument("--use_wandb", action='store_true', default=False, help="Use wandb to record loss value")
+ 
+     args = parser.parse_args(sys.argv[1:])
+@@ -247,7 +252,7 @@ if __name__ == "__main__":
+         wandb.run.name = args.model_path
+ 
+     # Initialize system state (RNG)
+-    safe_state(args.quiet)
++    safe_state(args.quiet, args.seed)
+ 
+     # Start GUI server, configure and run training
+     network_gui.init(args.ip, args.port)
+diff --git a/utils/camera_utils.py b/utils/camera_utils.py
+index 86630a4..b4f8627 100644
+--- a/utils/camera_utils.py
++++ b/utils/camera_utils.py
+@@ -44,7 +44,7 @@ def loadCam(args, id, cam_info, resolution_scale):
+     gt_image = resized_image_rgb[:3, ...]
+     loaded_mask = None
+ 
+-    if resized_image_rgb.shape[1] == 4:
++    if resized_image_rgb.shape[0] == 4:  # ICSHM: channel axis (upstream 3DGS fix)
+         loaded_mask = resized_image_rgb[3:4, ...]
+ 
+     return Camera(colmap_id=cam_info.uid, R=cam_info.R, T=cam_info.T, 
+diff --git a/utils/general_utils.py b/utils/general_utils.py
+index 541c082..ee8c662 100644
+--- a/utils/general_utils.py
++++ b/utils/general_utils.py
+@@ -109,7 +109,7 @@ def build_scaling_rotation(s, r):
+     L = R @ L
+     return L
+ 
+-def safe_state(silent):
++def safe_state(silent, seed=0):  # ICSHM: seed argument
+     old_f = sys.stdout
+     class F:
+         def __init__(self, silent):
+@@ -127,7 +127,7 @@ def safe_state(silent):
+ 
+     sys.stdout = F(silent)
+ 
+-    random.seed(0)
+-    np.random.seed(0)
+-    torch.manual_seed(0)
++    random.seed(seed)
++    np.random.seed(seed)
++    torch.manual_seed(seed)
+     torch.cuda.set_device(torch.device("cuda:0"))

@@ -1,0 +1,9 @@
+{
+  "source": "Huang et al., 2D Gaussian Splatting for Geometrically Accurate Radiance Fields, SIGGRAPH 2024, Table 1 (DTU Chamfer distance, mm). Transcribed by hand: verify every value against the paper before publication.",
+  "scans": [24, 37, 40, 55, 63, 65, 69, 83, 97, 105, 106, 110, 114, 118, 122],
+  "methods": {
+    "3DGS": [2.14, 1.53, 2.08, 1.68, 3.49, 2.21, 1.43, 2.07, 2.22, 1.75, 1.79, 2.55, 1.53, 1.52, 1.50],
+    "2DGS": [0.48, 0.91, 0.39, 0.39, 1.01, 0.83, 0.81, 1.36, 1.27, 0.76, 0.70, 1.40, 0.40, 0.76, 0.52]
+  },
+  "reported_means": {"3DGS": 1.96, "2DGS": 0.80}
+}

@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "icshm-nerfstudio"
+version = "0.1.0"
+description = "Nerfstudio plugin: nerfacto and Semantic-NeRF baselines on the BridgesAI baseline export"
+requires-python = ">=3.10"
+dependencies = ["nerfstudio==1.1.5"]
+
+[project.entry-points."nerfstudio.method_configs"]
+icshm-nerfacto = "icshm_nerfstudio.configs:icshm_nerfacto"
+icshm-semantic-nerf = "icshm_nerfstudio.configs:icshm_semantic_nerf"
+
+[tool.setuptools]
+packages = ["icshm_nerfstudio"]

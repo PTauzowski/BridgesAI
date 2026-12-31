@@ -1,0 +1,63 @@
+# Project Semantic PR5-A2 -- arm SHARED_PREFIX, seed 29.
+#
+# LATE SEMANTIC-TO-PHYSICAL GRADIENT DECOUPLING. A narrow causal follow-up to PR5-A's
+# RGB_SEMANTIC_CONFLICT. Not class weighting, not a new representation, not a new RGB
+# method, not a cable-specific method, not a hyperparameter sweep.
+#
+# The frozen RGB training contract is NOT restated here. `base_train_config` points at
+# configs/train/project_rgb_pr4g_seed29.yaml -- the byte-identical config the SEALED
+# PR4-G B_global seed-29 comparator trained under, which differs from the frozen
+# reference config only in `seed`. Its digest is pinned, so this arm trains under the
+# same contract the comparator did.
+#
+# The `sampling_bound` block is a BYTE-COPY of the sealed PR4-F B_global block, exactly
+# as PR5-A's was. PR5-A2 may not tune it and may not copy an observed lambda_B: the
+# coefficient is a RULE and each run resolves its own.
+#
+# The `semantic` block is a BYTE-COPY of PR5-A's. Nothing in it moves -- in particular
+# lambda_final stays 0.1 on BOTH sides of the switch, because PR5-A2 tests gradient
+# ROUTING, not lambda magnitude. Setting lambda_sem to zero would remove the semantic
+# gradient from geometry AND stop training the logits, confounding the question.
+#
+# THE ONLY FIELD THAT DIFFERS BETWEEN THE THREE PR5-A2 ARMS IS `decouple_after_step`
+# (and `max_steps`, which is a run boundary, not a scientific parameter).
+# tests/test_project_semantic_pr5a2_contract.py proves that field by field.
+
+arm: SHARED_PREFIX
+run_prefix: project_semantic_pr5a2_prefix_seed29
+base_train_config: configs/train/project_rgb_pr4g_seed29.yaml
+expected_base_train_config_sha256: 93c1d5cab39568159c638de6e1151d761ed3778a36f37ff303aec9700507cfbf
+preregistration: configs/experiments/project_semantic_pr5a2.yaml
+expected_preregistration_sha256: 8de5cfcfbffe9151c65e4a1ff69e3e528e0c9f60579c7f0aed430b8752a405a8
+
+# --- the PR5-A2 factor -------------------------------------------------------------
+decouple_after_step: null
+max_steps: 10000
+
+sampling_bound:
+  mode: B_global
+  activation_step: 500        # = frozen densification refine_start
+  recompute_every: 100        # = Mip-Splatting m=100; = frozen refine_every / scalar_every
+  activation_ratio: 0.01      # inherited 1.00% activation ratio -> fixes m0
+  strength_ratio: 0.01        # inherited 1.00%-of-RGB-loss rule -> fixes lambda_B
+  distance_floor: 0.01        # = frozen backend.near_plane
+  visibility_source: gsplat_projection
+
+semantic:
+  num_classes: 5              # the frozen ontology; no sixth class, no sky class
+  background_id: 0
+  parameterization: per_gaussian_logits
+  render: softmax_probabilities
+  temperature: 1.0
+  probability_epsilon: 0.00000001
+  optimizer_lr: 0.01          # spec 3.5 optimizer table, "project starting value"
+  supervision: labeled_train_only
+  loss: ce                    # ordinary CE only; weighted CE / focal remain unauthorized
+  lambda_final: 0.1           # UNCHANGED across the switch -- routing, not magnitude
+  warmup_end_step: 1000
+  ramp_end_step: 2000
+  class_weights: null
+  focal_gamma: null
+  initialization: labeled_track_frequency_log
+  smoothing_count: 1.0
+  new_gaussian_logits: inherit_from_parent

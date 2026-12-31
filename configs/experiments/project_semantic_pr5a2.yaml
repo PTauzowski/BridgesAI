@@ -1,0 +1,466 @@
+# =============================================================================
+# PROJECT SEMANTIC PR5-A2 -- LATE SEMANTIC-TO-PHYSICAL GRADIENT DECOUPLING
+# Sealed preregistration. Hashed as configs/experiments/project_semantic_pr5a2.sha256
+# BEFORE any seed-29 scientific training. Every threshold below exists in this file
+# so that none can be moved after seeing a number.
+# =============================================================================
+
+preregistration:
+  id: PROJECT_SEMANTIC_PR5A2
+  version: 1
+  sealed_on: 2026-09-10
+  protocol_id: ICSHM2026-P2-S1-EPL-001
+  protocol_version: "1.0"
+  protocol_scope_clause: >-
+    Protocol Lock section 2 item 3 defines the M0 Semantic Baseline by its
+    REPRESENTATION: shared physical Gaussians with one view-independent semantic-logit
+    vector per Gaussian. C0 and C1 both carry exactly that representation, the same
+    ontology, the same CE, the same evaluator, the same dataset and the same split.
+    Only the optimizer's gradient routing differs after step 10,000, and the scalar loss
+    VALUE is computed identically in both arms. Protocol Lock section 14 requires a new
+    protocol version for a change to dataset, split, metrics or metric implementation,
+    ontology, loss definition, evaluation rule, estimator or aggregation rule, or a
+    frozen configuration artifact -- PR5-A2 changes none of these, and no reported
+    number changes definition, so results stay poolable as one controlled experiment.
+    PRECEDENT: PR5-A ADDED lambda_sem * L_sem to the frozen RGB objective -- a larger
+    change to "the loss" than routing that same term's gradient -- and was accepted as
+    in-scope M0 while being compared against the sealed B_global arm. This is Protocol
+    1.0 work. Recorded as a judgment, not a silent assumption; see the design audit.
+  upstream_results:
+    - PROJECT_RGB_REPLICATED (docs/PROJECT_RGB_PR4G_REPLICATION_REPORT.md)
+    - RGB_SEMANTIC_CONFLICT (docs/PROJECT_SEMANTIC_PR5A_RESULTS.md)
+  frozen_rgb_method: B_global (docs/PROJECT_RGB_FROZEN_METHOD.md)
+  t2_amendment: docs/PROJECT_SEMANTIC_T2_AMENDMENT.md
+  t2_amendment_sha256: 95ef7dacbf72894e347277934cab27bbd4e3bc0662b14ba07b9278dad8118dc7
+
+# -----------------------------------------------------------------------------
+# 1. Hypothesis
+# -----------------------------------------------------------------------------
+hypothesis:
+  primary: >-
+    Once the shared semantic representation has learned substantially, semantic logits
+    can continue learning while semantic gradients STOP modifying the physical Gaussian
+    scene, recovering the frozen B_global RGB quality without materially sacrificing
+    semantic quality.
+  kind: GRADIENT_ROUTING
+  explicitly_not: >-
+    This is NOT a lambda_sem magnitude hypothesis. lambda_sem is held at exactly 0.1 in
+    both arms on both sides of the switch. Setting it to zero would remove the semantic
+    gradient from geometry AND stop training the logits, confounding the question;
+    lambda scheduling therefore remains a separate future hypothesis and is NOT tested
+    here (see forbidden_conclusions).
+  causal_premise: >-
+    PR5-A measured that coupled M0 costs the frozen method 1.470 dB (extrapolation) and
+    1.724 dB (interpolation) of pooled PSNR and re-opens both frozen tail floors, while
+    L_sem is flat after roughly step 10,000. The premise is that the LATE coupling is
+    the cause. C0 tests the premise itself on the new seed.
+
+# -----------------------------------------------------------------------------
+# 2. Seed
+# -----------------------------------------------------------------------------
+seed:
+  value: 29
+  policy_source: >-
+    Repository seed policy seeds [17, 29, 43] (docs/STAGE1_IMPLEMENTATION_SPEC.md
+    sections 20/223/968), the same policy PR4-G used. Verified against the repository,
+    not taken on assertion.
+  why_not_17: >-
+    Seed 17 GENERATED this hypothesis (PR5-A). Testing an intervention first on the seed
+    that produced the observation it repairs is the error PR4-G already avoided.
+  base_train_config: configs/train/project_rgb_pr4g_seed29.yaml
+  base_train_config_sha256: 93c1d5cab39568159c638de6e1151d761ed3778a36f37ff303aec9700507cfbf
+  base_train_config_note: >-
+    Reused, not recreated: this is the byte-identical config the sealed PR4-G B_global
+    seed-29 comparator trained under, differing from the frozen config only in `seed`.
+
+# -----------------------------------------------------------------------------
+# 3. The intervention
+# -----------------------------------------------------------------------------
+intervention:
+  name: LATE_SEMANTIC_TO_PHYSICAL_STOP_GRADIENT
+  switch_step: 10000
+  boundary_semantics: >-
+    Completed step 10,000 is COUPLED. Optimizer update 10,001 is the FIRST DECOUPLED
+    one. Implemented as `should_decouple(completed_step, S) == completed_step > S`.
+  switch_step_justification: >-
+    DATA-INFORMED BY PR5-A, and described as such rather than as an independently
+    discovered universal constant. PR5-A's supervised semantic loss falls 0.2905 ->
+    0.0575 -> 0.0476 by step 10,000 and then moves only 0.0377 -> 0.0370 over the final
+    20,000 steps, while full semantic-to-physical coupling continues throughout. 10,000
+    is the checkpoint step nearest that plateau that the frozen `checkpoint.steps`
+    already writes.
+  switch_step_is_not_swept: >-
+    BINDING. 10,000 is frozen prospectively before the seed-29 run. No 5k/15k/20k
+    variant is run, and it may not be moved after seeing seed-29 validation metrics. If
+    PR5-A2 fails, schedule timing becomes a separate future package.
+  physical_parameters_detached:
+    - means
+    - log_scales      # via activated_scales()
+    - quats
+    - opacity_logits  # via activated_opacities()
+  physical_parameters_not_inputs:
+    - sh_dc
+    - sh_rest
+  sh_exclusion_basis: >-
+    AUDITED, not assumed: `rasterize_semantic` passes sh_degree=None with
+    colors=probabilities, so no SH tensor is an input to the semantic pass in either
+    arm. There is no semantic->SH edge to cut.
+  implementation: >-
+    `icshm.model.semantic_render.physical_inputs(model, detach)` hands the rasterizer
+    detached tensors after the switch, so the semantic backward graph has NO EDGE to a
+    physical parameter. Chosen over zeroing physical .grad after backward: the invariant
+    then does not depend on a cleanup step running, and
+    torch.autograd.grad(..., allow_unused=True) returns None -- autograd itself
+    testifying that no path exists.
+  what_still_trains_physical_parameters: [L_rgb, L_B_global]
+  what_still_trains_semantic_logits: [lambda_sem * L_sem]
+  lambda_sem_after_switch: 0.1
+  physical_parameters_frozen: false
+  semantic_logits_frozen: false
+  densification_gradient_source: rgb_pass
+
+# -----------------------------------------------------------------------------
+# 4. Shared-prefix fork design
+# -----------------------------------------------------------------------------
+fork:
+  contract: configs/experiments/project_semantic_pr5a2_fork_contract.yaml
+  shared_prefix_steps: 10000
+  continuation_steps: [10001, 30000]
+  arms:
+    C0_COUPLED_CONTINUE:
+      decouple_after_step: null
+      role: >-
+        Reproduces ordinary PR5-A M0 behaviour from step 10,001. Not a convenience
+        control: it is the FIRST NECESSARY CHECK, testing whether coupled M0
+        reproduces the PR5-A RGB conflict on a new seed.
+    C1_LATE_DECOUPLED:
+      decouple_after_step: 10000
+      role: The intervention.
+  total_optimizer_steps: 50000
+  rationale: >-
+    10,000 shared + 20,000 C0 + 20,000 C1, rather than two unrelated 30,000-step
+    trajectories. Before the fork the two arms do not exist separately, so the only
+    thing that can explain a step-30,000 difference is the one declared factor.
+  topology_after_fork_may_diverge: true
+  topology_divergence_note: >-
+    Densification remains RGB-driven in both arms, but C0 and C1 physical states may
+    diverge after the fork, which may change RGB gradients and hence RGB-driven
+    topology. That is a legitimate downstream CONSEQUENCE of the intervention and is
+    NOT forced back into agreement. The invariant that IS enforced is
+    N_semantic_logits == N_physical_gaussians after every topology operation in both arms.
+
+# -----------------------------------------------------------------------------
+# 5. What is frozen (only the routing factor may differ)
+# -----------------------------------------------------------------------------
+frozen_between_arms:
+  - dataset
+  - split
+  - ontology
+  - masks
+  - seed
+  - initialization
+  - rgb_loss
+  - b_global_definition
+  - b_global_per_run_coefficient_rule
+  - semantic_model
+  - semantic_initialization
+  - semantic_ce
+  - lambda_sem_schedule_through_step_10000
+  - lambda_sem_after_step_2000
+  - semantic_logit_lr
+  - all_physical_lrs
+  - sh_schedule
+  - endpoint_30000
+  - densification_and_pruning
+  - image_order_policy
+  - labeled_unlabeled_supervision_policy
+  - evaluator
+  - native_resolution
+  - submission_exporter
+only_declared_difference: semantic_to_physical_gradient_enabled_after_step_10000
+
+# -----------------------------------------------------------------------------
+# 6. RGB comparator
+# -----------------------------------------------------------------------------
+rgb_comparator:
+  arm: G_b_global_seed29
+  run: runs/project_rgb_pr4g/20260908T074318Z
+  evaluation: runs/project_rgb_pr4g/20260908T074318Z/evaluation/G_b_global_seed29
+  checkpoint: runs/project_rgb_pr4g/20260908T074318Z/G_b_global_seed29/checkpoints/step_30000.pt
+  b_global_contract_sha256: 30c81f81e759c9687155f2defa5dd9074948582883c59469da9aadd47ff61d10
+  do_not_retrain: >-
+    The sealed PR4-G seed-29 arm is the comparator. Its 1052-entry manifest verifies and
+    its training completed 30,000 steps under the sealed protocol. It is NOT retrained
+    unless integrity evidence proves it unusable.
+  sealed_values_for_verification:
+    val_extrapolation: {pooled_mse_psnr: 20.200898204545872, mean_view_psnr: 21.942301181575843}
+    val_interpolation: {pooled_mse_psnr: 22.705358835312104, mean_view_psnr: 23.32712162735724}
+  not_the_comparator:
+    - seed-17 B_global (PR5-A's control; a different seed)
+    - the original Reference Baseline
+    - pre-B_global RGB
+  two_required_contrasts:
+    rgb_preservation: final C0 / C1 vs frozen B_global seed 29
+    within_fork_causal: C1 vs C0
+
+# -----------------------------------------------------------------------------
+# 7. RGB preservation gate -- INHERITED VERBATIM from PR5-A, nothing new
+# -----------------------------------------------------------------------------
+rgb_preservation_rule:
+  name: RGB_PRESERVATION_LEVEL_S1
+  inherited_from: configs/experiments/project_semantic_pr5a.yaml
+  inherited_from_sha256: 5efcb39f840b902ab17a63db78911f885ce0af514b3ccbd1c083daf9981a7d5b
+  implementation_reuse: >-
+    Applied by importing `_rgb_block` and `_rgb_preservation` from
+    scripts/project_semantic_pr5a_analyze.py by file path, with that file's digest
+    pinned -- so the rule is the IDENTICAL code object PR5-A's branch was decided by,
+    not a re-derivation from the report.
+  pr5a_analyzer_sha256: d733ff9c738c94dc486d5b61d9f51d17095838d855b9a66a1246363dfb6f800d
+  budgets:
+    extrapolation:
+      max_pooled_psnr_drop_db: 1.0
+      max_mean_view_psnr_drop_db: 1.0
+      max_ssim_drop: 0.02
+      max_lpips_alex_rise: 0.03
+      max_lpips_vgg_rise: 0.03
+      tail_floor_db: 12
+      max_views_below_tail_floor: 0
+    interpolation:
+      max_pooled_psnr_drop_db: 1.0
+      max_mean_view_psnr_drop_db: 1.0
+      max_ssim_drop: 0.02
+      max_lpips_alex_rise: 0.03
+      max_lpips_vgg_rise: 0.03
+      tail_floor_db: 18
+      max_views_below_tail_floor: 0
+  may_not_be_weakened: >-
+    S1 is not relaxed because C1 looks promising, and is not tightened because C0 looks
+    bad. It decided PR5-A and it decides PR5-A2.
+
+# -----------------------------------------------------------------------------
+# 8. C0 conflict replication
+# -----------------------------------------------------------------------------
+conflict_replication_rule:
+  criterion: C0 BREACHES RGB_PRESERVATION_LEVEL_S1 against frozen B_global seed 29
+  regimes_required: at_least_one
+  regimes_required_note: >-
+    PR5-A breached in BOTH regimes. Requiring only one here is deliberate and is the
+    LOOSER, more conservative choice for the causal premise: it makes
+    COUPLED_CONFLICT_NOT_REPLICATED harder to reach, so PR5-A2 cannot escape into
+    "the seed had no conflict" on a technicality. If C0 breaches in one regime only,
+    the report states which, and every C1 claim is qualified to that regime.
+  if_not_replicated: >-
+    Branch COUPLED_CONFLICT_NOT_REPLICATED. This is a MAJOR result about seed
+    dependence, reported as such. PR5-A2 must NOT then claim C1 solved a conflict that
+    seed 29 did not have.
+
+# -----------------------------------------------------------------------------
+# 9. Semantic non-inferiority gate
+# -----------------------------------------------------------------------------
+semantic_preservation_rule:
+  name: SEMANTIC_NON_INFERIORITY_C1_VS_C0
+  prior_art_search: >-
+    Searched before freezing: no active project document defines a semantic
+    non-inferiority margin. docs/PROJECT_RGB_SCIENTIFIC_DESIGN.md section 11 item 4
+    defines RGB interpolation-preservation margins only. So the rule below is frozen
+    prospectively here, BEFORE seed-29 execution.
+  status: PROSPECTIVELY_FROZEN
+  character: >-
+    These are conservative engineering PRESERVATION margins, not claims of statistical
+    equivalence, and are not presented as such.
+  regimes_required: both
+  clauses:
+    max_structural_miou_drop_vs_c0: 0.03
+    max_per_class_iou_drop_vs_c0: 0.05
+    min_structural_class_iou: 0.25
+    must_exceed_trivial_structural_majority: true
+  min_structural_class_iou_source: >-
+    The already-frozen M0 working-class floor from
+    configs/experiments/project_semantic_pr5a.yaml (working_class_iou 0.25). Not new.
+  trivial_baseline_source: >-
+    PR5-A's own TRIVIAL_STRUCTURAL_MAJORITY / TRIVIAL_MAJORITY predictors, recomputed
+    from the frozen training counts by the same evaluator code.
+  sensitivity_reporting: >-
+    Report descriptively at the tighter margins below, but DO NOT alter the sealed branch
+    on the basis of a tighter margin.
+  sensitivity_margins:
+    - {max_structural_miou_drop_vs_c0: 0.02, max_per_class_iou_drop_vs_c0: 0.03}
+    - {max_structural_miou_drop_vs_c0: 0.01, max_per_class_iou_drop_vs_c0: 0.02}
+  conflict_handling: >-
+    If these margins are found to conflict with an authoritative existing protocol,
+    STOP and report the conflict rather than silently replacing that protocol.
+
+# -----------------------------------------------------------------------------
+# 10. Material RGB improvement (C1 vs C0), for the PARTIAL branch
+# -----------------------------------------------------------------------------
+material_improvement_rule:
+  name: MATERIAL_RGB_IMPROVEMENT_C1_OVER_C0
+  min_pooled_psnr_gain_db: 0.5
+  regimes_required: both
+  derivation: >-
+    Half the sealed S1 pooled-PSNR budget of 1.0 dB -- i.e. half the smallest RGB
+    difference this project already treats as worth acting on. Defined PROSPECTIVELY
+    and derived from an existing sealed threshold, not from any observed C0/C1 value.
+    Required in BOTH regimes so a single-regime fluctuation cannot buy the PARTIAL
+    branch.
+
+# -----------------------------------------------------------------------------
+# 11. Statistical unit and inference scope
+# -----------------------------------------------------------------------------
+statistical_unit:
+  primary: the run (one seed), with per-view paired contrasts reported within seed
+  seed_count: 1
+  inference_scope: >-
+    ONE seed, ONE scene, ONE capture campaign. No seed-level interval is estimated and
+    none may be read into this record. A positive result requires later seed
+    confirmation before any competition freeze.
+  paired_unit: >-
+    Per-view deltas are paired by frame id across arms evaluated on identical cameras;
+    C1 - C0 is a within-fork paired contrast, C1 - B_global and C0 - B_global are paired
+    against the sealed comparator's own per-view ledger.
+
+# -----------------------------------------------------------------------------
+# 12. Integrity gate
+# -----------------------------------------------------------------------------
+integrity_gate:
+  name: PR5A2_INTEGRITY
+  checks:
+    completed_steps_c0: 30000
+    completed_steps_c1: 30000
+    shared_prefix_completed_steps: 10000
+    seed: 29
+    sampling_bound_mode: B_global
+    visibility_backend: gsplat_cuda_packed
+    dataset_manifest_sha256: 10002a65dfbbad58c82dd89c481412cddf51cbf57be6c75f0eca36a378ba785e
+    split_sha256: bd03c0d2026efd41fcdde0a97c714e971d1e76ef6cb4301307d7af82c9c8ae56
+    semantic_validation_masks_seen_by_training: 0
+    validation_cameras_visible_to_intervention: 0
+    fork_identity_verified: true
+    routing_probe_consistent_with_declaration: true
+    lambda_sem_final: 0.1
+    population_aligned_both_arms: true
+    only_declared_config_difference: true
+
+# -----------------------------------------------------------------------------
+# 13. Routing diagnostic
+# -----------------------------------------------------------------------------
+routing_diagnostic:
+  probe_steps: [9000, 10000, 10001, 11000, 15000, 20000, 30000]
+  records:
+    - physical_objective_grad_norm per physical parameter
+    - semantic_grad_norm per physical parameter
+    - semantic_grad_is_none per physical parameter
+    - semantic_logit_grad_norm
+    - rgb_loss
+    - semantic_loss
+    - num_gaussians
+    - opacity_mean
+    - scale_mean
+  boundary_window_steps: 8
+  boundary_window_rationale: >-
+    A probe step only carries routing information if its sampled frame is LABELED -- an
+    unlabeled step has no semantic term and therefore no semantic gradient to locate.
+    Production run 20260910T085457Z aborted at the probe for exactly this reason: the two
+    requested boundary steps were {switch, switch+1} and the earlier drew an unlabeled
+    frame, leaving the pre-switch evidence empty. So a WINDOW of 8 steps either side of
+    the switch is requested, and every requested step is then RESOLVED forward to the
+    first step that actually draws a labeled frame inside this run's executed range and
+    past the lambda_sem warm-up. `FrameSampler` is seeded and, for a continuation,
+    restored from the fork checkpoint, so the frame at every future step is KNOWN before
+    training begins -- the resolution is computed and asserted, not left to probability
+    (tests/test_project_semantic_pr5a2_probe_placement.py proves every formal probe step
+    resolves to a supervised step for seed 29 on the frozen split). A step that cannot be
+    satisfied is DROPPED AND REPORTED, and a run whose whole plan resolves to nothing
+    ABORTS rather than training an arm whose routing could not be proved.
+  probe_step_selection_is_not_outcome_selection: >-
+    Choosing probe steps by whether a semantic term EXISTS is not selection on an
+    outcome. The measured quantity is WHERE the gradient goes; whether a frame is labeled
+    does not depend on that, and an unlabeled step yields no measurement at all.
+  critical_invariant_c1_after_switch: grad_from_L_sem_to_physical == 0 (autograd reports None)
+  critical_invariant_both_arms: grad_from_L_sem_to_semantic_logits != 0 on supervised steps
+  enforcement: >-
+    A probe measurement contradicting the arm's declaration raises RoutingError and
+    ABORTS the run, so a mis-wired arm can never reach evaluation.
+  cost_note: >-
+    Sparse probes only. No second semantic backward is taken on ordinary steps. A probe
+    step whose sampled frame is unlabeled records
+    routing_verdict=no_semantic_term_this_step and is not evidence either way.
+
+# -----------------------------------------------------------------------------
+# 14. Formal branch logic -- ORDERED, first match wins
+# -----------------------------------------------------------------------------
+branch_rule:
+  evaluation_order:
+    - INVALID_EXPERIMENT
+    - COUPLED_CONFLICT_NOT_REPLICATED
+    - LATE_DECOUPLING_SUCCESS
+    - LATE_DECOUPLING_RGB_RECOVERY_SEMANTIC_COST
+    - LATE_DECOUPLING_PARTIAL_RGB_RECOVERY
+    - LATE_DECOUPLING_NO_RGB_BENEFIT
+  branches:
+    INVALID_EXPERIMENT: >-
+      Any integrity, provenance, leakage, fork-identity, routing, finite-state,
+      evaluator or protocol failure; or a missing arm. A missing arm is NEVER success.
+    COUPLED_CONFLICT_NOT_REPLICATED: >-
+      Integrity holds but C0 does not breach S1 against frozen B_global seed 29, so the
+      causal premise is unsupported on this seed.
+    LATE_DECOUPLING_SUCCESS: >-
+      Conflict replicates in C0; C1 PASSES S1 against frozen B_global seed 29 in BOTH
+      regimes; and C1 satisfies SEMANTIC_NON_INFERIORITY_C1_VS_C0.
+    LATE_DECOUPLING_RGB_RECOVERY_SEMANTIC_COST: >-
+      C1 passes S1 but breaches semantic non-inferiority.
+    LATE_DECOUPLING_PARTIAL_RGB_RECOVERY: >-
+      C1 fails S1 but satisfies MATERIAL_RGB_IMPROVEMENT_C1_OVER_C0.
+    LATE_DECOUPLING_NO_RGB_BENEFIT: >-
+      C1 fails S1 and provides no material RGB improvement over C0.
+  do_not_force_the_positive_branch: true
+
+# -----------------------------------------------------------------------------
+# 15. Allowed and forbidden conclusions
+# -----------------------------------------------------------------------------
+allowed_conclusions:
+  on_success: >-
+    Shared-support semantic logits are sufficient for competent bridge semantics, but
+    semantic gradients should be decoupled from the physical Gaussian scene after the
+    early joint-learning phase in order to preserve RGB reconstruction. The candidate
+    method is M0-LD (M0 with late semantic-to-physical gradient decoupling), and it
+    requires later seed confirmation before any competition freeze.
+  on_rgb_recovery_semantic_cost: >-
+    Late joint geometric adaptation is helping semantics. Important evidence for the
+    later representation question. Does NOT authorize dual support.
+  on_not_replicated: >-
+    The PR5-A RGB conflict is seed-dependent. Report the seed dependence.
+forbidden_conclusions:
+  - No PR5-A2 outcome authorizes ANY representation change -- dual opacity,
+    semantic-only Gaussians, dual support, cable-specific or foundation-specific
+    geometry, semantic densification, semantic SH, view-conditioned semantics, an MLP
+    semantic decoder, or 2D pseudo-labels. The Stage 1 escalation order camera quality
+    -> RGB quality -> class imbalance -> representation is binding.
+  - No PR5-A2 outcome authorizes class weighting -- weighted CE, weighted focal, Dice,
+    Lovasz, cable weighting or foundation weighting. PR5-A's imbalance evidence is
+    negative on T1, T2 and T3, and T3's rho is negative in SIGN. The T2 amendment does
+    not change that conclusion.
+  - Do NOT claim dual support is unnecessary in general.
+  - Do NOT claim cable representation is solved.
+  - Do NOT claim the 10,000-step switch is universally optimal. It is data-informed by
+    one seed and was not swept.
+  - Do NOT claim class imbalance never matters.
+  - Do NOT claim the method generalizes beyond this scene.
+  - Do NOT tune the switch step inside PR5-A2 on a negative result. Earlier decoupling,
+    lambda decay, fully frozen physical support and altered semantic optimization all
+    require separate preregistration.
+  - A bad result is not a defect. Do NOT selectively rerun a scientifically poor
+    continuation.
+
+# -----------------------------------------------------------------------------
+# 16. Defect handling
+# -----------------------------------------------------------------------------
+defect_handling:
+  rule: >-
+    The project's existing strict rule. On software failure: preserve the failed
+    artifacts, document root cause, add regression tests, determine whether scientific
+    semantics changed, and rerun affected work under a FRESH run ID if required.
+  preserve_failed_probes: true
+  no_selective_rerun: >-
+    A scientifically poor continuation is never rerun for being poor. Only a defect that
+    changed scientific semantics justifies a rerun, and then both continuations rerun.

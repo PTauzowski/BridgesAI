@@ -1,0 +1,16 @@
+# data and outputs: never part of this repository
+/Dataset
+/data_cache/
+/runs/
+/splits/stage1_primary.json
+/splits/split_generation_metadata.json
+*.pt
+*.pth
+*.ckpt
+*.ply
+*.npz
+# environments
+.venv*/
+__pycache__/
+*.pyc
+*.egg-info/

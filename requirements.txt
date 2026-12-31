@@ -1,0 +1,15 @@
+# Our models, evaluation and analysis (PY_OURS). Python 3.12, CUDA 12.4.
+#   pip install --extra-index-url https://download.pytorch.org/whl/cu124 -r requirements.txt
+torch==2.5.1+cu124
+torchvision==0.20.1+cu124
+gsplat==1.5.3
+ninja==1.13.0
+lpips==0.1.4
+numpy==2.5.2
+scipy==1.18.1
+pillow==12.3.0
+PyYAML==6.0.3
+# analysis and figures
+matplotlib
+scikit-image
+imageio[ffmpeg]

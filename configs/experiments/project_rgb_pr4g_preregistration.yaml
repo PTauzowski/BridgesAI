@@ -1,0 +1,414 @@
+# =====================================================================
+# PROJECT RGB PR4-G -- MULTI-SEED REPLICATION AND PROJECT RGB FREEZE
+# Preregistration, version 1. Sealed before any PR4-G training run exists.
+# =====================================================================
+#
+# This document is hashed. `scripts/run_project_rgb_pr4g_a6000.sh`,
+# `scripts/train_project_rgb_pr4f.py` (reused verbatim) and
+# `scripts/project_rgb_pr4g_analyze.py` all refuse to execute if the digest
+# changes, so no clause below can be edited after a number is seen.
+#
+# THIS IS A REPLICATION WORK PACKAGE, NOT A METHOD-DEVELOPMENT ONE.
+# B_global may not be improved, tuned, or altered in any way. The single
+# permitted difference from the sealed PR4-F M1 run is the training seed.
+#
+# AUTHORITY CHAIN
+#   docs/STAGE1_EXPERIMENTAL_PROTOCOL_LOCK.md s7.2  contrasts formed WITHIN seed
+#   docs/STAGE1_IMPLEMENTATION_SPEC.md s20/223/968  the seed policy [17, 29, 43]
+#   docs/PROJECT_RGB_SCIENTIFIC_DESIGN.md s11/s12   frozen success levels; Experiment 4
+#   configs/experiments/project_rgb_pr4f_preregistration.yaml  8f933152...
+#   runs/project_rgb_pr4f/20260907T113426Z           the valid PR4-F run
+#   runs/project_rgb_pr4f_amendment_v1_1/...         the branch amendment
+#   configs/experiments/project_rgb_pr4g_b_global_contract.yaml  30c81f81...
+
+preregistration:
+  id: PROJECT_RGB_PR4G
+  version: 1
+  title: Multi-seed replication of B_global, and the Project RGB RGB-stage freeze
+  sealed_on: 2026-09-08
+  supersedes: null
+  status: SEALED_BEFORE_EXECUTION
+  frozen_b_global_contract: configs/experiments/project_rgb_pr4g_b_global_contract.yaml
+  frozen_b_global_contract_sha256: 30c81f81e759c9687155f2defa5dd9074948582883c59469da9aadd47ff61d10
+
+# ---------------------------------------------------------------------
+# 1. The question
+# ---------------------------------------------------------------------
+scientific_question: >-
+  Does B_global consistently improve extrapolation relative to the Reference
+  Baseline across independent stochastic realisations, while preserving
+  interpolation?
+
+explicitly_not_the_question:
+  - "Does the mean B_global result look good?"
+  - "Can the +4.357 dB result be reproduced exactly?"
+effect_size_note: >-
+  The PR4-F +4.357 dB is EVIDENCE, not a required effect size. No clause below
+  references it as a threshold.
+
+inherited_result_being_replicated:
+  run: runs/project_rgb_pr4f/20260907T113426Z
+  branch: D_CONDITIONED_HARMS_INTERPOLATION
+  M0_extrapolation_pooled_psnr: 15.819
+  M1_B_global_extrapolation_pooled_psnr: 20.176
+  M1_minus_M0_db: 4.357
+  M1_extrapolation_views_below_15db: 2      # M0: 11
+  M1_extrapolation_views_below_12db: 0      # M0: 5
+  M1_interpolation_pooled_psnr: 22.641      # M0: 21.669
+  M2_B_conditioned: REJECTED
+
+carried_forward_and_not_reopened:
+  H_B_exposure_conditioning: REFUTED
+  prohibition: >-
+    PR4-G may not reopen Candidate B, tune m0, search for a different
+    conditioning function, or reinterpret a successful B_global replication as
+    support for conditioning. If B_global replicates, the result is explicitly
+    that a SIMPLE GLOBAL restraint outperforms its prospectively specified
+    exposure-conditioned counterpart. That negative comparison stays visible.
+
+# ---------------------------------------------------------------------
+# 2. Hypotheses
+# ---------------------------------------------------------------------
+hypotheses:
+  H_REPLICATE_PRIMARY: >-
+    On every new seed, B_global's extrapolation pooled PSNR exceeds that of the
+    Reference Baseline trained at the SAME seed.
+  H_REPLICATE_PERCEPTUAL: >-
+    Across the new seeds, LPIPS-Alex and LPIPS-VGG show no systematic reversal.
+  H_REPLICATE_TAIL: >-
+    The catastrophic-tail improvement is not confined to seed 17: on every new
+    seed neither frozen tail count increases and at least one strictly decreases.
+  H_PRESERVE_INTERPOLATION: >-
+    On every new seed, B_global stays inside the frozen level-4 interpolation
+    non-inferiority margins against its own paired baseline.
+
+# ---------------------------------------------------------------------
+# 3. Seeds and arms
+# ---------------------------------------------------------------------
+seed_policy:
+  source: >-
+    the repository's existing policy `seeds: [17, 29, 43]`
+    (docs/STAGE1_IMPLEMENTATION_SPEC.md s20/s223/s968,
+    configs/train/imbalance_ablation.yaml)
+  selection_rule: >-
+    mechanical. Seed 17 is already spent on the frozen Reference Baseline and on
+    PR4-F M1, so the remaining policy seeds 29 and 43 are the new ones. No seed
+    was chosen for expected performance, and no seed may be added, dropped or
+    substituted after execution begins.
+  new_seeds: [29, 43]
+  historical_seed: 17
+
+arms:
+  # FOUR new 30k runs. Paired design: Protocol Lock s7.2 requires method
+  # contrasts to be formed WITHIN seed before aggregation across seeds, so every
+  # B_global seed needs a Reference Baseline at the same seed.
+  new:
+    - {id: G_baseline_seed29, method: baseline, seed: 29,
+       arm_config: configs/train/project_rgb_pr4g_baseline_seed29.yaml}
+    - {id: G_b_global_seed29, method: B_global, seed: 29,
+       arm_config: configs/train/project_rgb_pr4g_b_global_seed29.yaml}
+    - {id: G_baseline_seed43, method: baseline, seed: 43,
+       arm_config: configs/train/project_rgb_pr4g_baseline_seed43.yaml}
+    - {id: G_b_global_seed43, method: B_global, seed: 43,
+       arm_config: configs/train/project_rgb_pr4g_b_global_seed43.yaml}
+  historical:
+    - {id: H_baseline_seed17, method: baseline, seed: 17,
+       evaluation: runs/reference_baseline_recovered_30k/evaluation/a6000_pr3e_retry2,
+       provenance: INCOMPLETE_HISTORICAL}
+    - {id: H_b_global_seed17, method: B_global, seed: 17,
+       evaluation: runs/project_rgb_pr4f/20260907T113426Z/evaluation/M1_B_global,
+       provenance: SEALED_PR4F}
+  historical_handling: >-
+    The seed-17 pair is REPORTED alongside the new seeds and is clearly labelled,
+    but it MAY NOT carry the replication decision. Two reasons, both recorded
+    before execution: the seed-17 baseline's formal historical provenance is
+    incomplete (docs/PR3_REFERENCE_BASELINE_CLOSURE.md), so the pair mixes a
+    sealed arm with an incompletely-provenanced one; and seed 17 is the seed the
+    hypothesis was generated on, so it is corroboration, not replication. The
+    branch rule reads NEW seeds only.
+
+# ---------------------------------------------------------------------
+# 4. What "independent seed" means here
+# ---------------------------------------------------------------------
+seed_control_audit:
+  seed_controlled:
+    gaussian_initialization: >-
+      quaternions, torch.rand((N,4)) from a CPU torch.Generator seeded with
+      RgbTrainConfig.seed. Points, colours, scales and opacities are deterministic
+      functions of the dataset and do NOT vary with seed.
+    training_image_order: FrameSampler, random.Random(seed), reshuffled per epoch
+    global_rng: random.seed / numpy.random.seed / torch.manual_seed at train start
+    densification_randomness: >-
+      gsplat DefaultStrategy `split` draws torch.randn(2, N, 3) from the global
+      torch RNG, seeded by torch.manual_seed. `duplicate` and pruning are
+      deterministic given their inputs.
+  not_seed_controlled_and_deterministic:
+    - COLMAP track triangulation and the acceptance gate
+    - median training-view colourisation
+    - nearest-neighbour initial scales, initial opacity 0.1
+    - Adam state initialisation (zeros)
+  nondeterministic_regardless_of_seed:
+    cuda_gsplat_atomics: >-
+      gsplat's backward accumulates with atomics, so two runs of the SAME seed do
+      not agree bit-for-bit. MEASURED in PR4-F attempt 1: two arms that are the
+      identical computation up to step 500 froze m0 at 4.514360647201538 and
+      4.51388826847076.
+  known_gap_recorded_not_fixed: >-
+    RgbTrainConfig.reproducibility.deterministic_algorithms is `true` but nothing
+    in the TRAINING path consumes it -- torch.use_deterministic_algorithms is
+    applied in the evaluator and the diagnostic scripts only. PR4-G does NOT turn
+    it on: doing so would change training execution semantics relative to the
+    sealed PR4-F M1 run being replicated, which section 0 of this work package
+    forbids. Recorded as a documented gap for a future work package.
+  claim_boundary: >-
+    PR4-G claims INDEPENDENT STOCHASTIC REPLICATION. It does NOT claim, and no
+    PR4-G artifact may assert, bit determinism or byte-identical replay.
+
+# ---------------------------------------------------------------------
+# 5. Estimands
+# ---------------------------------------------------------------------
+estimands:
+  unit_of_replication: THE TRAINING SEED
+  unit_warning: >-
+    30 validation views from one trained model are NOT 30 independent training
+    experiments. A view-only bootstrap may never be used to support a multi-seed
+    replication claim.
+  pairing: >-
+    within seed. For seed s, the effect is (B_global at s) minus (Reference
+    Baseline at s), on the frozen 60-view split. Protocol Lock s7.2.
+  primary:
+    - extrapolation pooled-MSE PSNR
+    - extrapolation mean LPIPS-Alex
+    - extrapolation mean LPIPS-VGG
+  tail:
+    - extrapolation views below 15 dB
+    - extrapolation views below 12 dB
+    - extrapolation minimum PSNR
+    - extrapolation Q10 PSNR
+  preservation:
+    - interpolation pooled-MSE PSNR
+    - interpolation mean-view PSNR
+    - interpolation SSIM
+    - interpolation LPIPS-Alex
+    - interpolation LPIPS-VGG
+    - interpolation views below 18 dB
+  secondary_reported_always:
+    - extrapolation mean-view PSNR and SSIM
+    - interpolation minimum and Q10 PSNR
+    - complete per-view tables for every arm
+    - Gaussian population, wall time, peak VRAM
+
+# ---------------------------------------------------------------------
+# 6. Statistics
+# ---------------------------------------------------------------------
+statistics:
+  within_seed:
+    method: paired per-view bootstrap over the 30 validation views
+    samples: 10000
+    confidence: 0.95
+    seed: 20260831
+    provenance: docs/PROJECT_RGB_SCIENTIFIC_DESIGN.md s11, verbatim
+    role: >-
+      uncertainty about THAT seed's own trained pair, reported per seed. It does
+      NOT enter the replication branch rule.
+  between_seed:
+    reported: [every individual seed effect, mean, median, range, standard deviation,
+               sign consistency]
+    standard_deviation_caveat: >-
+      with 2 new seeds an SD is descriptive only and must be labelled as such.
+    seed_level_bootstrap: NOT PERFORMED
+    seed_level_bootstrap_justification: >-
+      2 new seeds admit only 4 distinct resamples. Running one would manufacture
+      asymptotic precision that the design cannot support, which section 11 of the
+      work package forbids. If a future amendment adds seeds, a seed-level
+      bootstrap MAY be added with the seed as the upper-level resampling unit, and
+      must be preregistered before those seeds run.
+  no_pooling_across_seeds_for_the_primary_estimator: true
+
+# ---------------------------------------------------------------------
+# 7. FROZEN REPLICATION SUCCESS RULE
+# ---------------------------------------------------------------------
+# Evaluated on the NEW seeds only. Every threshold is inherited from the frozen
+# PR4-F success rule and applied WITHIN seed; none is new, and none references
+# the observed +4.357 dB.
+replication_success_rule:
+  A_integrity:
+    condition: >-
+      every included run completed 30000 steps with no non-finite state; the run
+      manifest verifies; the preregistration, contract, dataset, split, evaluator
+      and module digests all match; visibility came from gsplat_cuda_packed; zero
+      validation cameras reached any intervention; each arm evaluated exactly once.
+  B_directional_consistency:
+    condition: >-
+      for EVERY new seed s: extrapolation pooled PSNR of B_global at s is
+      STRICTLY GREATER than that of the Reference Baseline at s.
+    justification: >-
+      the minimal statement of the replicated claim, applied within seed. It is a
+      sign test, not an effect-size test.
+  C_perceptual_consistency:
+    condition: >-
+      no new seed shows a MATERIAL worsening of either extrapolation LPIPS -- a
+      rise greater than 0.010 against its paired baseline -- AND at least one new
+      seed improves each of LPIPS-Alex and LPIPS-VGG.
+    justification: >-
+      0.010 is the already-frozen level-4 LPIPS non-inferiority margin, reused
+      rather than invented. Requiring both metrics to improve on every seed of a
+      2-seed sample would be a stricter rule than the evidence design supports;
+      section 12 of the work package forbids requiring every metric to improve on
+      every seed without prospective justification, and no such justification
+      exists here.
+  D_tail_robustness:
+    condition: >-
+      for EVERY new seed: neither the below-15 dB nor the below-12 dB count
+      increases against its paired baseline, AND at least one of them strictly
+      decreases, AND neither the minimum nor the Q10 extrapolation PSNR decreases.
+    justification: frozen success level 3, applied within seed, unchanged.
+  E_interpolation_preservation:
+    condition: >-
+      for EVERY new seed, against its paired baseline: interpolation mean-view and
+      pooled PSNR each decline by at most 0.25 dB; SSIM by at most 0.005;
+      LPIPS-Alex and LPIPS-VGG each rise by at most 0.010; and interpolation views
+      below 18 dB remain zero.
+    justification: frozen success level 4, applied within seed, unchanged.
+  F_no_catastrophic_seed:
+    definition: >-
+      a new B_global seed is CATASTROPHIC if ANY of: it failed to complete 30000
+      steps or produced non-finite state; its extrapolation pooled PSNR is not
+      strictly above its paired baseline's; it drives an extrapolation view below
+      12 dB that its paired baseline held above 15 dB; or its interpolation has any
+      view below 18 dB while its paired baseline has none.
+    consequence: routes to PROJECT_RGB_NOT_REPLICATED, see the branch chain.
+    justification: >-
+      each limb is a direct contradiction of a specific PR4-F claim, not mere
+      insufficiency. The third limb is the frame-48 failure mode PR4-F observed in
+      the REJECTED conditioned arm, named prospectively here so that if B_global
+      ever shows it, it is caught rather than averaged away.
+  never_required: >-
+    reproducing +4.357 dB, or any particular effect size; improving every metric
+    on every seed.
+  never_weakened_after_results: true
+
+# ---------------------------------------------------------------------
+# 8. Branch rule -- MECHANICAL, ordered, first match wins
+# ---------------------------------------------------------------------
+branch_rule:
+  evaluation_order:
+    - INVALID_EXPERIMENT
+    - PROJECT_RGB_INCONCLUSIVE
+    - PROJECT_RGB_NOT_REPLICATED
+    - PROJECT_RGB_REPLICATED
+    - PROJECT_RGB_PARTIALLY_REPLICATED
+  INVALID_EXPERIMENT:
+    condition: gate A (integrity) fails for any included run
+    consequence: >-
+      no scientific reading of the numbers. Fix, and rerun the affected arms under
+      a fresh run id.
+  PROJECT_RGB_INCONCLUSIVE:
+    condition: >-
+      fewer than 2 complete NEW seed PAIRS (a pair being one baseline and one
+      B_global at the same seed) are available.
+    consequence: >-
+      evidence insufficient. Report what exists; do not upgrade or downgrade the
+      PR4-F claim. Ordered BEFORE the contradiction clause so a missing run can
+      never masquerade as a refutation.
+  PROJECT_RGB_NOT_REPLICATED:
+    condition: gate B fails on any new seed, OR any new seed is CATASTROPHIC by F
+    consequence: >-
+      the new seed evidence materially contradicts PR4-F. B_global is NOT frozen.
+      Report the contradiction in full; do not rerun the offending seed selectively
+      and do not tune. A scientific run that merely performs badly is not a defect.
+  PROJECT_RGB_REPLICATED:
+    condition: gates B, C, D and E all hold on EVERY new seed
+    consequence: >-
+      PR4-G MAY recommend freezing B_global as PROJECT_RGB_FROZEN_METHOD. See
+      section 9.
+  PROJECT_RGB_PARTIALLY_REPLICATED:
+    condition: >-
+      no earlier clause matched -- so gate B holds on every new seed and at least
+      one of C, D, E fails somewhere.
+    consequence: >-
+      the main effect persists but secondary/tail/preservation behaviour is
+      inconsistent. B_global is NOT frozen. Name exactly which gate failed on which
+      seed. Do not tune.
+  forced_positive_branch: FORBIDDEN
+
+# ---------------------------------------------------------------------
+# 9. The freeze
+# ---------------------------------------------------------------------
+project_rgb_freeze:
+  permitted_only_if: PROJECT_RGB_REPLICATED
+  artifact: docs/PROJECT_RGB_FROZEN_METHOD.md
+  must_record: [exact mathematical formulation, exact coefficient derivation,
+                exact activation behaviour, exact training configuration,
+                source hashes, environment, dataset/split/evaluator hashes,
+                seed evidence, limitations]
+  naming_constraint: >-
+    it is the FROZEN RGB-STAGE METHOD that subsequent semantic stages inherit. It
+    may NOT be called the final competition method.
+
+# ---------------------------------------------------------------------
+# 10. Mechanism-engagement diagnostics -- supporting only
+# ---------------------------------------------------------------------
+mechanistic_diagnostics:
+  purpose: >-
+    establish that the intervention actually operated in each new B_global seed.
+    NOT a new mechanism study and NOT a selection criterion.
+  reported_per_seed: [observed Gaussian count, total population count,
+                      observed opacity-weighted footprint mass,
+                      active-set count and mass under the shared threshold,
+                      scale and opacity summaries]
+  shared_threshold: >-
+    for cross-arm comparability the m0 recorded by the PR4-F M1 seed-17 run
+    (4.512530498504638) is applied to every profiled checkpoint. Under B_global's
+    `w == 1` the active set is a REPORTING partition only -- it does not weight the
+    penalty -- so this choice cannot influence any arm's training.
+  no_new_thresholds_may_be_derived_from_these: true
+
+# ---------------------------------------------------------------------
+# 11. Semantic-stage compatibility
+# ---------------------------------------------------------------------
+semantic_stage_compatibility:
+  must_confirm: [introduces no semantic labels, changes no ontology,
+                 changes no semantic renderer interface,
+                 preserves the Gaussian representation later semantic branches need,
+                 uses no validation information during training]
+  reported_in: docs/PROJECT_RGB_PR4G_REPLICATION_REPORT.md
+
+# ---------------------------------------------------------------------
+# 12. Failure handling
+# ---------------------------------------------------------------------
+failure_handling:
+  software_defect: >-
+    preserve the failed run, mark it VOID BY DEFECT, explain the defect, add a
+    regression test, prove whether the fix changes scientific semantics, rerun the
+    affected arms under a FRESH run id. Never silently repair an artifact.
+  bad_scientific_result: >-
+    a run that merely performs badly is NOT a defect. It must not be rerun
+    selectively, discarded, or hidden inside an average.
+  non_finite_state: >-
+    the trainer saves an emergency checkpoint and reports FAILED; the runner aborts
+    loudly. The arm is void, not the seed's result.
+  partial_run: >-
+    never overwritten. A resume is legitimate only from that arm's own checkpoint
+    with the identical arm config; anything else is a new run id.
+  out_of_scope: >-
+    performance optimisation. Despite ~1.9 GiB of 48 GiB VRAM used and ~8000 s per
+    arm, batching, renderer scheduling, image sampling, precision, CUDA behaviour
+    and density-control cadence MAY NOT be changed to raise utilisation.
+    Scientific comparability with the sealed PR4-F seed outranks hardware
+    utilisation.
+
+# ---------------------------------------------------------------------
+# 13. Stop conditions
+# ---------------------------------------------------------------------
+stop_conditions:
+  - preregistration digest mismatch -> stop before any measurement
+  - FROZEN_B_GLOBAL_CONTRACT digest mismatch -> stop
+  - any seed train config differing from the frozen config in more than the seed -> stop
+  - frozen base training config, dataset, split or evaluator digest mismatch -> stop
+  - sealed PR4-F run manifest failing verification -> stop
+  - any sealed PR3/PR4 evidence changed before or after -> stop
+  - gsplat version other than 1.5.3 -> stop
+  - visibility not produced by the CUDA projection kernel -> the run is void
+  - a validation frame reaching build_training_cameras -> stop (raises)
+  - non-finite loss -> emergency checkpoint, arm void, abort loudly

@@ -1,0 +1,67 @@
+name: icshm2026_project2
+root: Dataset
+images_dir: images
+annotations_dir: json
+unlabeled_images_dir: unlabeled_Images
+colmap_dir: camera_parameters
+cache_root: data_cache
+
+expected:
+  labeled_images: 300
+  annotations: 300
+  unlabeled_images: 100
+  cameras: 400
+  width: 1320
+  height: 989
+
+classes:
+  background: 0
+  deck: 1
+  stay_cable: 2
+  tower: 3
+  foundation: 4
+annotation_aliases:
+  main_cable: stay_cable
+overlap_priority_low_to_high:
+  - deck
+  - tower
+  - foundation
+  - stay_cable
+unknown_label_policy: report_and_exclude_shape
+out_of_bounds_policy: report_and_clip_at_raster_boundary
+
+camera:
+  expected_model: SIMPLE_RADIAL
+  pose_convention: colmap_camera_from_world
+  quaternion_order: wxyz
+  output_projection: pinhole
+  undistort:
+    enabled: true
+    output_width: 1320
+    output_height: 989
+    keep_original_K: true
+    rgb_interpolation: bilinear
+    mask_interpolation: nearest
+    invalid_pixel_policy: mask_from_loss_and_metrics
+  normalization:
+    center: median_camera_center
+    radius: camera_center_p90
+    target_radius: 1.0
+
+initialization:
+  points3d_path: null
+  fallback: triangulate_colmap_track_ids
+  min_track_views: 2
+  min_ray_angle_deg: 1.0
+  min_positive_depth_fraction: 0.90
+  reprojection_threshold:
+    floor_px: 4.0
+    median_multiplier: 3.0
+  robust_loss: huber
+  min_usable_points: 1000
+  color_source: train_views_only
+  semantic_smoothing_count: 1.0
+
+manifest:
+  algorithm: sha256
+  include_raw_bytes: true
