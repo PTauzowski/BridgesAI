@@ -173,5 +173,16 @@ The experiments were run with an earlier arrangement of these scripts. For this 
 per experiment. After that we checked that every runner calls existing programs with valid options and that every input is
 written by an earlier step. We did not repeat all trainings with the new arrangement.
 
-`baselines/isenet/` contains code of CasMVSNet
-under its own licence (`baselines/isenet/LICENSE.CasMVSNet`).
+## Licence
+
+Our code is released under the MIT licence (`LICENSE`). Some files contain or change code of other authors, which stays under
+its own licence:
+
+- `baselines/isenet/isenet/casmvsnet.py`: CasMVSNet, MIT licence (`baselines/isenet/LICENSE.CasMVSNet`);
+- `src/icshm/baselines/dtu_eval.py`: port of [DTUeval-python](https://github.com/jzhangbs/DTUeval-python), MIT licence;
+- `src/icshm/model/gaussian_model.py`: its initialisation follows the example code of
+  [gsplat](https://github.com/nerfstudio-project/gsplat), Apache 2.0 licence;
+- `baselines/gaussian_grouping/gg_icshm.patch`: changes to [Gaussian Grouping](https://github.com/lkeab/gaussian-grouping) and
+  its rasteriser. Read the licences in that repository before you use them.
+
+The licence does not cover the images and annotations of the bridge, which are not part of this repository.
